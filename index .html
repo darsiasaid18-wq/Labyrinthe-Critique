@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Labyrinthe-Critique 3D</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            background: #000;
+            color: #e6d3d6;
+            font-family: Georgia, serif;
+            overflow: hidden
+        }
+
+        #view {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            display: block;
+            cursor: crosshair
+        }
+
+        #vig {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, .9) 100%)
+        }
+
+        #flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 20%, #b00 120%);
+            opacity: 0;
+            transition: opacity .7s
+        }
+
+        #hud {
+            position: fixed;
+            top: 12px;
+            left: 14px;
+            font: 600 15px ui-monospace, monospace;
+            text-shadow: 0 0 6px #000;
+            display: none;
+            line-height: 1.7;
+            color: #d8b9bd
+        }
+
+        #hl {
+            color: #e23a4e;
+            font-size: 22px;
+            letter-spacing: 3px
+        }
+
+        #mini {
+            position: fixed;
+            top: 12px;
+            right: 14px;
+            border: 1px solid #5a1a24;
+            background: #000;
+            opacity: .85;
+            display: none
+        }
+
+        #tip {
+            position: fixed;
+            bottom: 56px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 19px;
+            text-shadow: 0 0 8px #000;
+            opacity: 0;
+            transition: opacity .8s;
+            pointer-events: none;
+            color: #f0d8dc
+        }
+
+        #bm {
+            position: fixed;
+            bottom: 14px;
+            left: 14px;
+            display: none
+        }
+
+        .b {
+            background: #2a0d12;
+            color: #f1d9dc;
+            border: 1px solid #7a1f2b;
+            padding: .55rem 1rem;
+            font: inherit;
+            cursor: pointer;
+            border-radius: 4px
+        }
+
+        .b:hover {
+            background: #6e1623
+        }
+
+        .ov {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 5
+        }
+
+        .ov.on {
+            display: flex
+        }
+
+        .box {
+            width: min(940px, 94%);
+            max-height: 95vh;
+            overflow: auto;
+            padding: 1.3rem 1.5rem;
+            text-align: center;
+            border: 1px solid #4a1520;
+            background: linear-gradient(#150709, #070203);
+            box-shadow: 0 0 60px #4a0a14
+        }
+
+        h1 {
+            margin: 0 0 .6rem;
+            font-size: clamp(28px, 6vw, 54px);
+            letter-spacing: .12em;
+            color: #c8283c;
+            text-shadow: 0 0 18px #7a0a1a;
+            animation: fl 5s infinite
+        }
+
+        @keyframes fl {
+
+            0%,
+            90%,
+            100% {
+                opacity: 1
+            }
+
+            92% {
+                opacity: .25
+            }
+
+            94% {
+                opacity: .9
+            }
+
+            96% {
+                opacity: .15
+            }
+
+            98% {
+                opacity: .8
+            }
+        }
+
+        h3 {
+            margin: 0 0 .5rem;
+            color: #d8404f
+        }
+
+        p {
+            margin: .4rem 0;
+            color: #c9b4b8
+        }
+
+        small {
+            color: #8a7479;
+            display: block;
+            margin-top: 1rem;
+            line-height: 1.6
+        }
+
+        .lv {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: .8rem;
+            margin-top: 1.1rem
+        }
+
+        @media(max-width:640px) {
+
+            .lv,
+            .cg {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .lv button {
+            padding: 1rem .6rem;
+            line-height: 1.5
+        }
+
+        .cg {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin: .8rem 0
+        }
+
+        .cd {
+            background: #0d0506;
+            border: 1px solid #4a1520;
+            padding: .6rem;
+            border-radius: 6px
+        }
+
+        .cd img,
+        #ii {
+            display: block;
+            margin: 0 auto .5rem;
+            max-width: 100%;
+            max-height: 42vh;
+            border: 1px solid #3a1118;
+            background: #111;
+            min-height: 40px;
+            color: #c33;
+            font-size: 12px
+        }
+
+        #ii {
+            max-height: 58vh
+        }
+
+        #st {
+            position: relative;
+            display: inline-block;
+            cursor: crosshair
+        }
+
+        #tm {
+            position: absolute;
+            border: 3px dashed #3fe08a;
+            background: rgba(63, 224, 138, .2);
+            pointer-events: none;
+            display: none
+        }
+
+        .ping {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            border-radius: 50%;
+            border: 2px solid #ff5a6e;
+            background: rgba(255, 90, 110, .3);
+            pointer-events: none
+        }
+
+        .fb {
+            display: none;
+            margin-top: .7rem;
+            padding: .7rem .9rem;
+            border-radius: 6px;
+            text-align: left
+        }
+
+        .fb.ok {
+            display: block;
+            background: #0e2a1a;
+            border: 1px solid #3a9a62;
+            color: #bdf0d2
+        }
+
+        .fb.er {
+            display: block;
+            background: #2e0b12;
+            border: 1px solid #b02a40;
+            color: #ffc9d0
+        }
+
+        .sg {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: .6rem;
+            margin: 1rem 0;
+            font: 600 15px ui-monospace, monospace
+        }
+
+        .sg div {
+            background: #0d0506;
+            border: 1px solid #4a1520;
+            padding: .6rem
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="view"></canvas>
+    <div id="vig"></div>
+    <div id="flash"></div>
+    <div id="hud">
+        <div id="hl"></div>
+        <div id="hs"></div>
+        <div id="hg"></div>
+        <div id="hv"></div>
+    </div>
+    <canvas id="mini" width="144" height="144"></canvas>
+    <div id="tip"></div>
+    <button id="bm" class="b">Menu</button>
+
+    <div id="menu" class="ov on">
+        <div class="box">
+            <h1>LABYRINTHE<br>CRITIQUE</h1>
+            <p>Vous êtes seul dans le noir. Des portes lumineuses vous testent : <b>laquelle de ces deux images est
+                    fausse ?</b></p>
+            <p>Chaque épreuve réussie agrandit la portée de votre lampe. Trouvez la lueur verte, la sortie.</p>
+            <div class="lv">
+                <button class="b" data-l="easy"><b>Facile</b><br>9 × 7 · 3 portes</button>
+                <button class="b" data-l="medium"><b>Intermédiaire</b><br>15 × 11 · 4 portes</button>
+                <button class="b" data-l="hard"><b>Difficile</b><br>29 × 21 · 7 portes</button>
+            </div>
+            <small>Z/W/↑ avancer · S/↓ reculer · Q/A et D côtés · ←/→ tourner<br>Clic sur l'écran = souris · M =
+                minicarte · T = tester une épreuve<br>Casque recommandé 🎧</small>
+        </div>
+    </div>
+
+    <div id="trial" class="ov">
+        <div class="box">
+            <h3 id="tt"></h3>
+            <p id="tb" style="color:#8a7479"></p>
+            <p id="tp"></p>
+            <div id="s1">
+                <div class="cg">
+                    <div class="cd"><img id="i0" alt="Image A"><button class="b" id="c0">A est générée par IA</button>
+                    </div>
+                    <div class="cd"><img id="i1" alt="Image B"><button class="b" id="c1">B est générée par IA</button>
+                    </div>
+                </div>
+            </div>
+            <div id="s2" style="display:none">
+                <div id="st"><img id="ii" alt="Image IA">
+                    <div id="tm"></div>
+                </div>
+                <p><small>Cliquez directement sur la zone qui trahit l'IA.</small></p>
+            </div>
+            <div id="tf" class="fb"></div>
+            <p><button class="b" id="tc" style="display:none">Continuer</button></p>
+        </div>
+    </div>
+
+    <div id="end" class="ov">
+        <div class="box">
+            <h1 id="et" style="animation:none"></h1>
+            <p id="es"></p>
+            <div class="sg">
+                <div>Pas : <span id="a1"></span></div>
+                <div>Vies restantes : <span id="a2"></span></div>
+                <div>Images IA repérées : <span id="a3"></span></div>
+                <div>Zones identifiées : <span id="a4"></span></div>
+            </div>
+            <button class="b" id="er">Rejouer</button> <button class="b" id="em">Choisir un niveau</button>
+        </div>
+    </div>
+
+    <script>
+        const $ = i => document.getElementById(i), cv = $("view"), cx = cv.getContext("2d"), mc = $("mini").getContext("2d");
+        const LV = {easy: {l: "Facile", w: 9, h: 7, g: 3}, medium: {l: "Intermédiaire", w: 15, h: 11, g: 4}, hard: {l: "Difficile", w: 29, h: 21, g: 7}};
+        /* Toutes les images sont dans le MÊME dossier que index.html et labyrinthe (pas de sous-dossier) */
+        const CH = [
+            {title: "Tenues inversées en studio", clue: "observez les vêtements des deux personnes et le coin inférieur droit.", ex: "Sur l'image IA, la chemise grise et la robe rouge se confondent entre les deux sujets, et un symbole étoilé apparaît en bas à droite.", b: {x: .10, y: .28, w: .65, h: .65}, a: "VRai_2.jpeg", i: "AI.jpeg"},
+            {title: "Scène de rue et chien", clue: "regardez la posture du chien, les policiers et le coin inférieur droit.", ex: "Sur l'image IA, la posture du chien et la composition de la scène sont incohérentes, avec une icône flèche en bas à droite.", b: {x: .58, y: .36, w: .36, h: .42}, a: "Vrai2_2.jpeg", i: "AI-police.jpeg"},
+            {title: "Ombre en forme de visage", clue: "comparez l'escalier en béton et l'ombre sur le mur de droite.", ex: "Sur l'image IA, l'ombre dessine un profil humain trop net à côté de la structure en béton.", b: {x: .46, y: .32, w: .36, h: .44}, a: "Imagevrai.jpeg", i: "Ia-stair_face_2.jpeg"},
+            {title: "Portrait et fumée", clue: "observez les doigts, la cigarette et les textures du mur.", ex: "Sur l'image IA, les doigts se fondent les uns dans les autres, la cigarette est déformée et les textures du mur sont incohérentes.", b: {x: .36, y: .40, w: .28, h: .42}, a: "VRai_2.jpeg", i: "AI-cigarette-facile_2.jpeg"}];
+
+        let W = 480, H = 270, F, PL = .9, zb = [], G, GW, GH, M, P, lv, lvk, lives, steps, vr, trig, res, done = 1, spot, zone, modal, trial, bag = [], trav = 0, stT = 0, hbT = 0, Lm = 1, mini = true;
+        const K = {};
+        function resize() {H = Math.max(200, Math.min(420, Math.round(W * innerHeight / innerWidth))); cv.width = W; cv.height = H; F = W / 2 / PL}
+        addEventListener("resize", resize); resize();
+
+        /* ---------- Textures et sprites procéduraux ---------- */
+        function mkTex(bl) {
+            const t = document.createElement("canvas"); t.width = t.height = 64; const c = t.getContext("2d");
+            c.fillStyle = "#2a1d1c"; c.fillRect(0, 0, 64, 64);
+            for (let r = 0; r < 8; r++) {const o = r % 2 ? 8 : 0; for (let b = -1; b < 5; b++) {const l = 38 + Math.random() * 34 | 0; c.fillStyle = `rgb(${l + 28},${l + 12},${l + 8})`; c.fillRect(b * 16 + o + 1, r * 8 + 1, 14, 6)} }
+            for (let i = 0; i < 70; i++) {c.fillStyle = `rgba(0,0,0,${Math.random() * .3})`; c.fillRect(Math.random() * 64, Math.random() * 64, 1 + Math.random() * 3, 2 + Math.random() * 10)}
+            c.fillStyle = "rgba(120,8,16,.75)"; for (let i = 0; i < bl; i++) {const x = Math.random() * 60 | 0; c.fillRect(x, 0, 2, 8 + Math.random() * 34); c.fillRect(x - 1, 0, 4, 3)}
+            return t
+        }
+        const TX = [mkTex(1), mkTex(2), mkTex(6)];
+        function mkSpr(col, txt) {
+            const t = document.createElement("canvas"); t.width = t.height = 64; const c = t.getContext("2d"), g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+            g.addColorStop(0, col + "ff"); g.addColorStop(.35, col + "99"); g.addColorStop(1, col + "00"); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+            c.fillStyle = "#fff"; c.font = "bold 30px Georgia"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 32, 34); return t
+        }
+        const SP = {g: mkSpr("#ff7a1a", "?"), e: mkSpr("#2fe07a", "➜")};
+
+        /* ---------- Son (WebAudio, aucune ressource externe) ---------- */
+        let AC, MS;
+        function audio() {
+            if (AC) return; try {
+                AC = new (window.AudioContext || window.webkitAudioContext)(); MS = AC.createGain(); MS.gain.value = .55; MS.connect(AC.destination);
+                [[48, "sawtooth"], [50.4, "sawtooth"], [73, "sine"]].forEach(([f, ty]) => {const o = AC.createOscillator(), g = AC.createGain(), l = AC.createBiquadFilter(); o.type = ty; o.frequency.value = f; l.type = "lowpass"; l.frequency.value = 170; g.gain.value = .05; o.connect(l); l.connect(g); g.connect(MS); o.start()})
+            } catch (e) {AC = null}
+        }
+        function tone(f, d, ty, v, f2) {if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.type = ty || "sine"; o.frequency.setValueAtTime(f, n); if (f2) o.frequency.exponentialRampToValueAtTime(f2, n + d); g.gain.setValueAtTime(v || .2, n); g.gain.exponentialRampToValueAtTime(.001, n + d); o.connect(g); g.connect(MS); o.start(n); o.stop(n + d)}
+        function noise(d, v, fr) {if (!AC) return; const b = AC.createBuffer(1, (AC.sampleRate * d) | 0, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++)a[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; f.type = "lowpass"; f.frequency.value = fr; g.gain.value = v; s.connect(f); f.connect(g); g.connect(MS); s.start()}
+
+        /* ---------- Labyrinthe : données (serveur C /maze, sinon générateur JS de secours) ---------- */
+        function gen(w, h, ng) {
+            const wl = Array(w * h).fill(15), v = Array(w * h).fill(0), D = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]], st = [[0, 0]]; v[0] = 1;
+            while (st.length) {
+                const [a, b] = st[st.length - 1], o = D.filter(([dx, dy]) => {const x = a + dx, y = b + dy; return x >= 0 && y >= 0 && x < w && y < h && !v[y * w + x]});
+                if (!o.length) {st.pop(); continue} const [dx, dy, m, n] = o[Math.random() * o.length | 0], x = a + dx, y = b + dy; wl[b * w + a] &= ~m; wl[y * w + x] &= ~n; v[y * w + x] = 1; st.push([x, y])
+            }
+            const par = Array(w * h).fill(-1); par[0] = 0; const q = [0];
+            for (let i = 0; i < q.length; i++) {const c = q[i], a = c % w, b = c / w | 0; D.forEach(([dx, dy, m]) => {if (wl[c] & m) return; const x = a + dx, y = b + dy; if (x < 0 || y < 0 || x >= w || y >= h) return; const k = y * w + x; if (par[k] < 0) {par[k] = c; q.push(k)} })}
+            const p = []; for (let c = w * h - 1; ; c = par[c]) {p.unshift([c % w, c / w | 0]); if (!c) break}
+            return {w, h, walls: wl, gates: p.slice(1, -1).sort(() => Math.random() - .5).slice(0, ng)}
+        }
+        /* Grille fine (2w+1)x(2h+1) : chaque mur du labyrinthe devient un bloc plein */
+        function build(m) {
+            GW = 2 * m.w + 1; GH = 2 * m.h + 1; G = new Uint8Array(GW * GH).fill(1);
+            for (let y = 0; y < m.h; y++)for (let x = 0; x < m.w; x++) {
+                const k = m.walls[y * m.w + x], bx = 2 * x + 1, by = 2 * y + 1; G[by * GW + bx] = 0;
+                if (!(k & 2)) G[by * GW + bx + 1] = 0; if (!(k & 4)) G[(by + 1) * GW + bx] = 0; if (!(k & 1)) G[(by - 1) * GW + bx] = 0; if (!(k & 8)) G[by * GW + bx - 1] = 0
+            }
+        }
+        const solid = (x, y) => G[(y | 0) * GW + (x | 0)];
+        const hit = (x, y, r) => solid(x - r, y - r) || solid(x + r, y - r) || solid(x - r, y + r) || solid(x + r, y + r);
+        const fogD = () => (2.2 + vr * 1.5) * Lm;
+
+        /* ---------- Rendu 3D (raycasting) ---------- */
+        function render(t) {
+            const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#080304"); g.addColorStop(.5, "#000"); g.addColorStop(1, "#1c110e"); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+            const fd = fogD() * (.97 + .03 * Math.sin(t * .02)), dx = Math.cos(P.a), dy = Math.sin(P.a), px = -dy * PL, py = dx * PL, bob = Math.sin(trav * 3.2) * (H * .006);
+            for (let x = 0; x < W; x++) {
+                const cm = 2 * x / W - 1, rx = dx + px * cm, ry = dy + py * cm; let mx = P.x | 0, my = P.y | 0;
+                const ax = Math.abs(1 / rx), ay = Math.abs(1 / ry); let sx, sy, sdx, sdy, sd = 0;
+                if (rx < 0) {sx = -1; sdx = (P.x - mx) * ax} else {sx = 1; sdx = (mx + 1 - P.x) * ax}
+                if (ry < 0) {sy = -1; sdy = (P.y - my) * ay} else {sy = 1; sdy = (my + 1 - P.y) * ay}
+                for (; ;) {if (sdx < sdy) {sdx += ax; mx += sx; sd = 0} else {sdy += ay; my += sy; sd = 1} if (G[my * GW + mx]) break}
+                const d = Math.max(.05, sd ? sdy - ay : sdx - ax); zb[x] = d;
+                const hh = F / d, top = H / 2 - hh / 2 + bob; let wx = sd ? P.x + d * rx : P.y + d * ry; wx -= Math.floor(wx);
+                let tx = wx * 64 | 0; if ((!sd && rx > 0) || (sd && ry < 0)) tx = 63 - tx;
+                cx.drawImage(TX[(mx * 7 + my * 13) % 3], tx, 0, 1, 64, x, top, 1, hh);
+                cx.fillStyle = `rgba(0,0,0,${Math.min(.98, Math.pow(d / fd, 1.3) + (sd ? .18 : 0))})`; cx.fillRect(x, top, 1, hh)
+            }
+            /* sprites : portes IA (orange) et sortie (verte) */
+            const L = []; for (const q of M.gates) {if (!trig.has(q[0] + "," + q[1])) L.push({x: 2 * q[0] + 1.5, y: 2 * q[1] + 1.5, s: SP.g, c: .6})}
+            L.push({x: 2 * M.w - .5, y: 2 * M.h - .5, s: SP.e, c: .95});
+            for (const s of L) s.d = (s.x - P.x) ** 2 + (s.y - P.y) ** 2; L.sort((a, b) => b.d - a.d);
+            const inv = 1 / (px * dy - dx * py);
+            for (const s of L) {
+                const a = s.x - P.x, b = s.y - P.y, tX = inv * (dy * a - dx * b), tY = inv * (-py * a + px * b); if (tY < .25 || tY > fd * 1.1) continue;
+                const sc = W / 2 * (1 + tX / tY), sz = F / tY * s.c, y0 = H / 2 - sz / 2 + Math.sin(t * .003 + s.x) * sz * .08 + bob, x0 = sc - sz / 2;
+                cx.globalAlpha = Math.max(0, Math.min(1, (1 - tY / fd) * 1.3)) * (.8 + .2 * Math.sin(t * .012 + s.y));
+                for (let c = Math.max(0, x0 | 0); c <= Math.min(W - 1, (x0 + sz) | 0); c++) {if (zb[c] < tY) continue; cx.drawImage(s.s, (c - x0) / sz * 64, 0, 1, 64, c, y0, 1, sz)}
+            }
+            cx.globalAlpha = 1;
+            const rg = cx.createRadialGradient(W / 2, H / 2, 5, W / 2, H / 2, W * .55); rg.addColorStop(0, "rgba(255,190,110,.08)"); rg.addColorStop(1, "rgba(255,190,110,0)"); cx.fillStyle = rg; cx.fillRect(0, 0, W, H)
+        }
+
+        function mmap() {
+            if (!mini) return; mc.fillStyle = "#000"; mc.fillRect(0, 0, 144, 144); const R = fogD() * .9;
+            for (let j = -9; j <= 9; j++)for (let i = -9; i <= 9; i++) {
+                const bx = (P.x | 0) + i, by = (P.y | 0) + j; if (bx < 0 || by < 0 || bx >= GW || by >= GH) continue;
+                if (Math.hypot(bx + .5 - P.x, by + .5 - P.y) > R) continue; mc.fillStyle = G[by * GW + bx] ? "#4a1a22" : "#1f1416";
+                mc.fillRect(72 + (bx - P.x) * 8, 72 + (by - P.y) * 8, 8, 8)
+            }
+            mc.fillStyle = "#ff4a5e"; mc.beginPath(); mc.arc(72, 72, 3, 0, 7); mc.fill(); mc.strokeStyle = "#ff4a5e"; mc.beginPath(); mc.moveTo(72, 72); mc.lineTo(72 + Math.cos(P.a) * 10, 72 + Math.sin(P.a) * 10); mc.stroke()
+        }
+
+        function hud() {
+            $("hl").textContent = "♥".repeat(Math.max(0, lives)) + "♡".repeat(Math.max(0, 3 - lives)); $("hs").textContent = "Pas : " + steps;
+            $("hg").textContent = "Portes : " + res.size + " / " + M.gates.length; $("hv").textContent = "Lampe : " + vr
+        }
+        function say(m) {const t = $("tip"); t.textContent = m; t.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => t.style.opacity = 0, 3500)}
+        function hurt() {lives = Math.max(0, lives - 1); const f = $("flash"); f.style.opacity = .8; tone(90, .5, "sawtooth", .25, 30); noise(.4, .3, 900); setTimeout(() => f.style.opacity = lives == 1 ? .2 : 0, 150); hud()}
+
+        /* ---------- Boucle de jeu ---------- */
+        let last = 0;
+        function loop(t) {
+            requestAnimationFrame(loop); if (!M) return; const dt = Math.min(.05, (t - last) / 1000); last = t;
+            if (!done && !modal) update(dt);
+            Lm += (1 - Lm) * Math.min(1, dt * 4); if (Math.random() < .004) Lm = .4 + Math.random() * .3;
+            render(t); mmap()
+        }
+        function update(dt) {
+            const sp = 2.7 * dt, ca = Math.cos(P.a), sa = Math.sin(P.a); let mx = 0, my = 0;
+            if (K.z || K.w || K.arrowup) {mx += ca; my += sa} if (K.s || K.arrowdown) {mx -= ca; my -= sa}
+            if (K.d) {mx -= sa; my += ca} if (K.q || K.a) {mx += sa; my -= ca}
+            if (K.arrowleft) P.a -= 2.2 * dt; if (K.arrowright) P.a += 2.2 * dt;
+            const l = Math.hypot(mx, my);
+            if (l) {
+                mx = mx / l * sp; my = my / l * sp; const ox = P.x, oy = P.y; if (!hit(P.x + mx, P.y, .22)) P.x += mx; if (!hit(P.x, P.y + my, .22)) P.y += my;
+                const m = Math.hypot(P.x - ox, P.y - oy); trav += m; stT += m; if (stT > .9) {stT = 0; noise(.08, .14, 500)}
+                const ns = Math.floor(trav / 2); if (ns !== steps) {steps = ns; hud()}
+            }
+            if (lives == 1) {hbT -= dt; if (hbT < 0) {hbT = .85; tone(55, .15, "sine", .5); setTimeout(() => tone(50, .15, "sine", .4), 180)} }
+            for (const q of M.gates) {const k = q[0] + "," + q[1]; if (!trig.has(k) && Math.hypot(P.x - 2 * q[0] - 1.5, P.y - 2 * q[1] - 1.5) < .8) {trig.add(k); modal = 1; tone(300, .9, "sawtooth", .3, 35); noise(.6, .35, 2500); $("flash").style.opacity = .5; setTimeout(() => $("flash").style.opacity = lives == 1 ? .2 : 0, 200); setTimeout(() => openTrial(k), 500); return } }
+            if (Math.hypot(P.x - 2 * M.w + .5, P.y - 2 * M.h + .5) < .8) finish(true)
+        }
+
+        /* ---------- Épreuve « Flag the AI » ---------- */
+        function openTrial(k) {
+            if (!bag.length) bag = CH.map((_, i) => i).sort(() => Math.random() - .5);
+            const c = CH[bag.pop()], l = Math.random() < .5; trial = {k, c, l, ok: 0, fin: 0}; modal = 1; if (document.exitPointerLock) document.exitPointerLock();
+            $("tt").textContent = c.title; $("tb").textContent = "Étape 1 / 2"; $("tp").textContent = "Laquelle de ces deux images est générée par IA ? Indice : " + c.clue;
+            $("i0").src = l ? c.i : c.a; $("i1").src = l ? c.a : c.i; $("ii").src = c.i; $("tm").style.display = "none"; document.querySelectorAll(".ping").forEach(e => e.remove());
+            $("tf").className = "fb"; $("tf").textContent = ""; $("s1").style.display = "block"; $("s2").style.display = "none"; $("tc").style.display = "none"; $("trial").classList.add("on")
+        }
+        function pick(left) {
+            if (!trial || trial.fin || trial.ok) return; const f = $("tf");
+            if (left === trial.l) {
+                trial.ok = 1; spot++; $("tb").textContent = "Étape 2 / 2"; $("tp").textContent = "Cliquez sur la zone qui trahit l'IA. Indice : " + trial.c.clue;
+                $("s1").style.display = "none"; $("s2").style.display = "block"; f.className = "fb ok"; f.textContent = "Image IA identifiée ! Trouvez maintenant l'erreur."
+            }
+            else {trial.fin = 1; hurt(); f.className = "fb er"; f.textContent = "Erreur (−1 vie). " + trial.c.ex; $("tc").style.display = "inline-block"}
+        }
+        function zoneClick(e) {
+            if (!trial || !trial.ok || trial.fin) return; const im = $("ii"), r = im.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+            const p = document.createElement("div"); p.className = "ping"; p.style.left = (e.clientX - r.left) + "px"; p.style.top = (e.clientY - r.top) + "px"; $("st").appendChild(p);
+            const b = trial.c.b, ok = nx >= b.x && nx <= b.x + b.w && ny >= b.y && ny <= b.y + b.h, m = $("tm");
+            m.style.cssText = `display:block;left:${b.x * r.width}px;top:${b.y * r.height}px;width:${b.w * r.width}px;height:${b.h * r.height}px`;
+            trial.fin = 1; const f = $("tf");
+            if (ok) {zone++; vr++; if (!trial.k.startsWith("test")) res.add(trial.k); tone(520, .5, "sine", .25, 780); hud(); f.className = "fb ok"; f.textContent = "Zone identifiée ! Votre lampe porte plus loin. " + trial.c.ex}
+            else {hurt(); f.className = "fb er"; f.textContent = "Zone manquée (−1 vie). " + trial.c.ex}
+            $("tc").style.display = "inline-block"
+        }
+        function closeTrial() {$("trial").classList.remove("on"); trial = null; modal = 0; if (lives <= 0) finish(false); else try {cv.requestPointerLock()} catch (e) { } }
+
+        function finish(v) {
+            done = 1; if (document.exitPointerLock) document.exitPointerLock();
+            $("et").textContent = v ? "VOUS ÊTES SORTI" : "LES TÉNÈBRES VOUS ONT PRIS"; $("es").textContent = (v ? "Niveau " : "Partie terminée au niveau ") + lv.l + (v ? " terminé." : ".");
+            $("a1").textContent = steps; $("a2").textContent = lives; $("a3").textContent = spot; $("a4").textContent = zone;
+            if (v) tone(400, 1.2, "sine", .25, 800); $("end").classList.add("on")
+        }
+
+        async function start(k) {
+            audio(); lvk = k; lv = LV[k]; let m = null;
+            try {const r = await fetch(`/maze?w=${lv.w}&h=${lv.h}&gates=${lv.g}`, {cache: "no-store"}); if (r.ok) m = await r.json()} catch (e) { }
+            if (!m || !m.walls) m = gen(lv.w, lv.h, lv.g);
+            M = m; build(m); P = {x: 1.5, y: 1.5, a: G[GW + 2] ? Math.PI / 2 : 0}; lives = 3; steps = 0; vr = 2; trig = new Set(); res = new Set(); spot = 0; zone = 0; trav = 0; modal = 0; trial = null; done = 0;
+            ["menu", "end", "trial"].forEach(i => $(i).classList.remove("on")); $("hud").style.display = "block"; $("bm").style.display = "block"; $("mini").style.display = mini ? "block" : "none";
+            $("flash").style.opacity = 0; hud(); say("Trouvez la lueur verte... Cliquez sur l'écran pour utiliser la souris.")
+        }
+
+        /* ---------- Commandes ---------- */
+        document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => start(b.dataset.l));
+        $("er").onclick = () => start(lvk); $("em").onclick = $("bm").onclick = () => {done = 1; $("end").classList.remove("on"); $("menu").classList.add("on"); $("hud").style.display = $("bm").style.display = $("mini").style.display = "none"; if (document.exitPointerLock) document.exitPointerLock()};
+        $("c0").onclick = () => pick(true); $("c1").onclick = () => pick(false); $("st").onclick = zoneClick; $("tc").onclick = closeTrial;
+        cv.onclick = () => {if (!done && !modal && cv.requestPointerLock) cv.requestPointerLock()};
+        document.addEventListener("mousemove", e => {if (document.pointerLockElement === cv && !done && !modal) P.a += e.movementX * .0025});
+        addEventListener("keydown", e => {
+            const k = e.key.toLowerCase(); K[k] = 1; if (done && !M) return;
+            if (k.startsWith("arrow") && !modal) e.preventDefault();
+            if (!done && !modal) {if (k == "m") {mini = !mini; $("mini").style.display = mini ? "block" : "none"} if (k == "t") {trig.add("test" + Date.now()); modal = 1; openTrial("test" + Date.now())} }
+        });
+        addEventListener("keyup", e => K[e.key.toLowerCase()] = 0);
+        addEventListener("blur", () => {for (const k in K) K[k] = 0});
+        requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
